@@ -1,0 +1,7 @@
+out/
+dist/
+coverage/
+pnpm-lock.yaml
+LICENSE
+# Prose is formatted by hand.
+*.md

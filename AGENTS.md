@@ -44,17 +44,21 @@ These are non-negotiable. If a change would violate one, stop and ask.
 
 **Ask before adding any new dependency.** Every dependency must be GPL-3.0-compatible (MIT, BSD, Apache-2.0 and similar are fine). Note the license in the PR or commit message.
 
+Vite bundles everything the renderer uses, so those packages go in `devDependencies`. `dependencies` is only for modules the main process loads at runtime.
+
 ## Commands
 
-> The repo isn't scaffolded yet. Update this section as soon as it is.
+Needs Node ≥ 22.12 and pnpm. `corepack enable pnpm` provides the version pinned in `package.json`. Electron downloads its binary the first time it runs.
 
 ```sh
-pnpm install      # install dependencies
-pnpm dev          # run Pollux in development with hot reload
-pnpm test         # run Vitest
-pnpm lint         # ESLint + Prettier check
-pnpm typecheck    # tsc --noEmit
-pnpm build        # production build
+pnpm install              # install dependencies
+pnpm dev                  # run Pollux in development with hot reload
+pnpm dev -- ~/code/app    # same, opening a folder at startup
+pnpm test                 # run Vitest
+pnpm lint                 # ESLint + Prettier check (Markdown is formatted by hand)
+pnpm typecheck            # tsc over the whole repo, then once per layer (see below)
+pnpm build                # production build into out/
+pnpm preview              # run the production build
 ```
 
 Before saying a task is done, run `pnpm lint`, `pnpm typecheck` and `pnpm test`, and report the results.
@@ -65,10 +69,11 @@ Before saying a task is done, run `pnpm lint`, `pnpm typecheck` and `pnpm test`,
 pollux/
 ├── AGENTS.md
 ├── LICENSE
-├── defaults/              # shipped defaults: init.lua, theme.css, gestures config
+├── defaults/              # shipped defaults: config.json, theme.css, init.lua, gestures config
 ├── src/
 │   ├── main/              # Electron main: filesystem, child processes (whisper, ollama), IPC
 │   ├── preload/           # minimal, typed IPC bridge
+│   ├── shared/            # the IPC contract: channel names and payload types
 │   ├── core/              # event bus, registries (actions, providers), config store
 │   ├── input/
 │   │   ├── gaze/          # MediaPipe provider, calibration, smoothing, head-pose correction
@@ -80,10 +85,14 @@ pollux/
 │       ├── editor/        # Monaco wrapper, applying edits, diff review
 │       ├── ui/            # large-target components, status bar, labels overlay
 │       └── debug/         # debug overlay (gaze dot, blendshapes, thresholds)
-└── tests/
+└── tests/                 # fixtures (e.g. recorded blendshape sequences) and cross-module tests
 ```
 
+Unit tests sit next to the code they test as `*.test.ts`.
+
 **Dependency rule:** `core/` imports nothing from `renderer/`, `main/`, React or Electron. `input/` and `llm/` depend only on `core/` interfaces. This keeps the core testable and the providers swappable.
+
+This rule is enforced mechanically. ESLint's `no-restricted-imports` blocks the forbidden imports. `pnpm typecheck` checks `core/` with no DOM or Node types (`tsconfig.core.json`), main and preload without the DOM (`tsconfig.node.json`), and the renderer without Node (`tsconfig.web.json`). The root `tsconfig.json` covers everything, for editors and tests.
 
 ## Architecture
 

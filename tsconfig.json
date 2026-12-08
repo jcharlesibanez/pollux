@@ -1,0 +1,11 @@
+{
+  // Everything, for editors and tests. `pnpm typecheck` also runs the narrower configs below,
+  // which enforce the layer boundaries: core sees no DOM or Node, main no DOM, renderer no Node.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client"],
+    "jsx": "react-jsx"
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "defaults/*.json", "*.config.mts"]
+}

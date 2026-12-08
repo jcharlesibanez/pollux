@@ -1,0 +1,212 @@
+/* Layout and components. Every value comes from defaults/theme.css. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--pollux-bg);
+  color: var(--pollux-fg);
+  font-family: var(--pollux-font-ui);
+  font-size: var(--pollux-font-size);
+  overflow: hidden;
+}
+
+code {
+  font-family: var(--pollux-font-mono);
+}
+
+.app {
+  display: grid;
+  grid-template-columns: var(--pollux-explorer-width) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) var(--pollux-status-bar-height);
+  grid-template-areas:
+    "explorer main"
+    "status status";
+  height: 100%;
+}
+
+.app[data-has-workspace="false"] {
+  grid-template-areas:
+    "main main"
+    "status status";
+}
+
+.app__main {
+  grid-area: main;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+}
+
+.code-editor {
+  width: 100%;
+  height: 100%;
+}
+
+/* Buttons */
+
+.button {
+  font: inherit;
+  color: var(--pollux-fg);
+  background: var(--pollux-bg-hover);
+  border: var(--pollux-border-width) solid var(--pollux-border);
+  border-radius: var(--pollux-radius);
+  padding: var(--pollux-space-1) var(--pollux-space-3);
+  cursor: pointer;
+  transition: background-color var(--pollux-transition-duration);
+}
+
+.button:hover {
+  background: var(--pollux-bg-selected);
+}
+
+.button--large {
+  min-width: calc(var(--pollux-target-min-size) * 2);
+  min-height: var(--pollux-target-min-size);
+  padding: var(--pollux-space-4) var(--pollux-space-8);
+  border-radius: var(--pollux-radius-large);
+  font-size: var(--pollux-font-size-large);
+  font-weight: var(--pollux-font-weight-strong);
+  color: var(--pollux-accent-fg);
+  background: var(--pollux-accent);
+  border-color: var(--pollux-accent);
+}
+
+.button--large:hover {
+  background: var(--pollux-accent);
+  filter: brightness(1.08);
+}
+
+:focus-visible {
+  outline: var(--pollux-focus-ring-width) solid var(--pollux-focus-ring);
+  outline-offset: calc(var(--pollux-focus-ring-width) * -1);
+}
+
+/* Empty state */
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--pollux-space-6);
+}
+
+.empty-state__title {
+  margin: 0;
+  font-size: var(--pollux-font-size-title);
+  font-weight: var(--pollux-font-weight-strong);
+  color: var(--pollux-accent);
+}
+
+.empty-state__hint {
+  margin: 0;
+  color: var(--pollux-fg-muted);
+}
+
+/* Explorer */
+
+.explorer {
+  grid-area: explorer;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--pollux-bg-raised);
+  border-right: var(--pollux-border-width) solid var(--pollux-border);
+}
+
+.explorer__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pollux-space-2);
+  padding: var(--pollux-space-2) var(--pollux-space-3);
+  border-bottom: var(--pollux-border-width) solid var(--pollux-border);
+}
+
+.explorer__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--pollux-font-weight-strong);
+}
+
+.explorer__tree {
+  flex: 1;
+  overflow: auto;
+  margin: 0;
+  padding: var(--pollux-space-1) 0;
+  list-style: none;
+}
+
+.explorer__row {
+  display: flex;
+  align-items: center;
+  gap: var(--pollux-space-1);
+  width: 100%;
+  min-height: var(--pollux-explorer-row-height);
+  padding: 0 var(--pollux-space-3);
+  padding-inline-start: calc(var(--pollux-space-2) + var(--pollux-explorer-indent) * var(--depth));
+  font: inherit;
+  color: var(--pollux-fg);
+  text-align: start;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.explorer__row:hover {
+  background: var(--pollux-bg-hover);
+}
+
+[aria-selected="true"] > .explorer__row {
+  background: var(--pollux-bg-selected);
+}
+
+.explorer__chevron {
+  flex: none;
+  width: var(--pollux-explorer-indent);
+  color: var(--pollux-fg-muted);
+}
+
+.explorer__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Status bar */
+
+.status-bar {
+  grid-area: status;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pollux-space-4);
+  padding: 0 var(--pollux-space-3);
+  font-size: var(--pollux-font-size-small);
+  color: var(--pollux-fg-muted);
+  background: var(--pollux-bg-raised);
+  border-top: var(--pollux-border-width) solid var(--pollux-border);
+}
+
+.status-bar__location,
+.status-bar__error {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-bar__error {
+  color: var(--pollux-danger);
+}

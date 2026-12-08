@@ -1,0 +1,89 @@
+/*
+ * Pollux default theme.
+ *
+ * Every color, font, size, radius, spacing, blur and animation duration Pollux draws with is a
+ * custom property defined here; components never hardcode them. A user theme overrides any of
+ * these by redefining them on :root.
+ *
+ * Colors may use any CSS color syntax, including for the editor: they are converted for Monaco.
+ */
+:root {
+  color-scheme: dark;
+
+  /* Palette: a deep night sky with Pollux's orange glow as the accent. */
+  --pollux-bg: #12141a;
+  --pollux-bg-raised: #181b23;
+  --pollux-bg-hover: #222632;
+  --pollux-bg-selected: #2b3040;
+  --pollux-border: #262a35;
+  --pollux-fg: #dcdfe6;
+  --pollux-fg-muted: #8b91a0;
+  --pollux-accent: #f2a65a;
+  --pollux-accent-fg: #1d1309;
+  --pollux-danger: #ef6b73;
+  --pollux-focus-ring: var(--pollux-accent);
+
+  /* Type */
+  --pollux-font-ui: system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif;
+  --pollux-font-mono: ui-monospace, "JetBrains Mono", "Fira Code", "DejaVu Sans Mono", monospace;
+  --pollux-font-size: 14px;
+  --pollux-font-size-small: 12px;
+  --pollux-font-size-large: 20px;
+  --pollux-font-size-title: 40px;
+  --pollux-font-weight-strong: 600;
+
+  /* Spacing and shape */
+  --pollux-space-1: 4px;
+  --pollux-space-2: 8px;
+  --pollux-space-3: 12px;
+  --pollux-space-4: 16px;
+  --pollux-space-6: 24px;
+  --pollux-space-8: 32px;
+  --pollux-radius: 6px;
+  --pollux-radius-large: 12px;
+  --pollux-border-width: 1px;
+  --pollux-focus-ring-width: 2px;
+
+  /* Motion */
+  --pollux-transition-duration: 120ms;
+
+  /* Gaze targets: about 3 cm on screen (~110 px at 96 DPI), the smallest thing gaze can hit. */
+  --pollux-target-min-size: 110px;
+
+  /* Layout */
+  --pollux-explorer-width: 280px;
+  --pollux-explorer-row-height: 28px;
+  --pollux-explorer-indent: 14px;
+  --pollux-status-bar-height: 28px;
+
+  /* Editor (Monaco) */
+  --pollux-editor-base-theme: vs-dark; /* vs, vs-dark, hc-black or hc-light */
+  --pollux-editor-font-family: var(--pollux-font-mono);
+  --pollux-editor-font-size: 15px; /* px */
+  --pollux-editor-line-height: 1.6; /* multiple of the font size */
+  --pollux-editor-background: var(--pollux-bg);
+  --pollux-editor-foreground: var(--pollux-fg);
+  --pollux-editor-line-number: #4a5062;
+  --pollux-editor-line-number-active: var(--pollux-fg-muted);
+  --pollux-editor-line-highlight: #1a1e28;
+  --pollux-editor-selection: #f2a65a33;
+  --pollux-editor-cursor: var(--pollux-accent);
+  --pollux-editor-indent-guide: #232733;
+  --pollux-editor-widget-background: var(--pollux-bg-raised);
+  --pollux-editor-bracket-1: #e6c27a;
+  --pollux-editor-bracket-2: #d6a8f0;
+  --pollux-editor-bracket-3: #7ccbd8;
+  --pollux-scrollbar: #ffffff14;
+  --pollux-scrollbar-hover: #ffffff24;
+
+  /* Syntax */
+  --pollux-syntax-comment: #697186;
+  --pollux-syntax-keyword: #f2a65a;
+  --pollux-syntax-string: #a9cf8f;
+  --pollux-syntax-number: #d6a8f0;
+  --pollux-syntax-type: #7ccbd8;
+  --pollux-syntax-regexp: #e9879a;
+  --pollux-syntax-punctuation: #9aa1b2;
+  --pollux-syntax-tag: #f08f74;
+  --pollux-syntax-attribute: #e6c27a;
+}

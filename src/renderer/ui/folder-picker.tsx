@@ -121,12 +121,18 @@ export function FolderPicker({ runtime, picker }: { runtime: Runtime; picker: Fo
             Cancel
           </button>
         </div>
-        <ul className="folder-picker__list" ref={list} aria-label="Subfolders">
+        <ul
+          className="folder-picker__list"
+          ref={list}
+          aria-label="Subfolders"
+          data-voice-scroll="folders"
+        >
           {directory?.folders.map((name, index) => (
             <li key={name}>
               <button
                 className="button gaze-button"
                 title={name}
+                data-voice-aliases={`Enter ${name}|Open ${name} folder`}
                 disabled={Boolean(pending)}
                 {...button(`folder:child:${index}`)}
               >

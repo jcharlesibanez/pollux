@@ -77,6 +77,9 @@
   "voice.commands.max_utterance_ms": 10000,
   "voice.commands.min_rms": 0.006,
   "voice.commands.noise_multiplier": 2.8,
+  "voice.commands.match_score": 0.66,
+  "voice.commands.match_margin": 0.14,
+  "voice.commands.max_choices": 5,
   "voice.commands.search_limit": 20000,
   "voice.commands.folder_locations": [
     "Desktop",

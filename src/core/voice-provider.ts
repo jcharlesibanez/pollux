@@ -8,7 +8,10 @@ export interface SpeechCapture {
 }
 
 export interface SpeechProvider {
-  start(onError: (error: unknown) => void): SpeechCapture;
+  start(
+    onError: (error: unknown) => void,
+    recordingControl?: (text: string) => Dispose | undefined,
+  ): SpeechCapture;
   listen?(
     onTranscript: (text: string) => void,
     onError: (error: unknown) => void,

@@ -27,7 +27,35 @@ describe("voice commands", () => {
 
   it("ignores conversation and rejects a chain with an unsupported step", () => {
     expect(parseVoiceCommands("I told him to open folder yesterday.")).toEqual([]);
+    expect(parseVoiceCommands("I told him to open the agents folder.")).toEqual([]);
+    expect(parseVoiceCommands("Where is the agents folder?")).toEqual([]);
     expect(parseVoiceCommands("Open folder Pollux and then delete the project.")).toEqual([]);
     expect(parseVoiceCommands("Pause listening.")).toEqual([{ kind: "pause" }]);
+  });
+
+  it.each([
+    ["Open the dot agents folder.", "dot agents"],
+    ["Open the agents folder.", "agents"],
+    ["Agents folder.", "Agents"],
+    ["Could you please take me to the .agents directory?", ".agents"],
+    ["Show me the folder called agents, please.", "agents"],
+  ])("interprets %s as a folder request", (phrase, name) => {
+    expect(parseVoiceCommands(phrase)).toEqual([{ kind: "folder", name }]);
+  });
+
+  it("combines paraphrased steps and file names without changing their order", () => {
+    expect(
+      parseVoiceCommands("Open the Research and Development folder, then the README file."),
+    ).toEqual([
+      { kind: "folder", name: "Research and Development" },
+      { kind: "file", name: "README" },
+    ]);
+    expect(parseVoiceCommands("Agents folder and show me the instructions file.")).toEqual([
+      { kind: "folder", name: "Agents" },
+      { kind: "file", name: "instructions" },
+    ]);
+    expect(parseVoiceCommands("Open folder My File")).toEqual([
+      { kind: "folder", name: "My File" },
+    ]);
   });
 });

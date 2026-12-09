@@ -105,6 +105,11 @@ your choice and listens while the window is open, including in the background. I
 ready on your machine and runs commands when you finish speaking. Say **Pause listening** or
 choose **Pause voice commands** to turn the microphone off.
 
+Describe the control or result you want. Pollux compares your words with the enabled controls
+on the current screen. For example, “bring up the folder chooser” opens the picker, where you
+can say a listed folder’s name. If several controls match, Pollux shows their names. Say the
+part that distinguishes the one you want. Use “then” to chain steps across screens.
+
 | Say | Result |
 |---|---|
 | “Open folder” | Opens Pollux's folder picker. Say “enter folder Projects”, “parent folder”, or “open this folder” to use it. |
@@ -112,10 +117,16 @@ choose **Pause voice commands** to turn the microphone off.
 | “Go to file alpha” | Opens a matching file in the workspace. Add the extension or relative path if the name is shared. |
 | “Open folder Pollux and go to file alpha” | Opens the folder and then looks for the file inside it. |
 
+You can phrase navigation naturally. “Open the dot agents folder”, “open the agents folder”,
+and “agents folder” all find `.agents` when it is the matching folder. Pollux checks the
+current picker or workspace first and prefers an exact spelling when both names exist.
+“Take me to the agents folder, then the instructions file” chains the two steps.
+
 Say “slash”, “dot”, “dash”, and “underscore” when speaking a path, for example
 “go to file source slash alpha dot T S”. Voice navigation runs locally with Whisper. The
-microphone switches to the edit recording when you choose **Record instruction**, then returns
-to voice commands when the edit ends.
+microphone switches to the edit recording when you choose **Record instruction**. With voice
+commands enabled, say “Finish instruction” as a separate phrase to submit the recording. You can
+use voice to navigate the review and use the confirmation gesture to apply the diff.
 
 ## Using voice edits
 

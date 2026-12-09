@@ -176,7 +176,13 @@ export function Explorer({ runtime, workspace, openPath }: ExplorerProps) {
       {gazeEnabled && doubleBlinkAction === "explorer.open" ? (
         <p className="explorer__gaze-hint">Look to highlight, then double blink.</p>
       ) : null}
-      <ul className="explorer__tree" role="tree" aria-label={workspace.name} ref={treeRef}>
+      <ul
+        className="explorer__tree"
+        role="tree"
+        aria-label={workspace.name}
+        data-voice-scroll="files"
+        ref={treeRef}
+      >
         {rows.map((row) => (
           <li
             key={row.entry.path}
@@ -188,6 +194,12 @@ export function Explorer({ runtime, workspace, openPath }: ExplorerProps) {
             <button
               className="explorer__row"
               type="button"
+              data-voice-path={row.entry.path}
+              data-voice-aliases={
+                row.entry.kind === "directory"
+                  ? `${row.expanded ? "Collapse" : "Expand"} ${row.entry.name}`
+                  : `Open ${row.entry.name}`
+              }
               data-gaze-target={entryTarget(row.entry.path)}
               data-dwelled={highlighted === entryTarget(row.entry.path)}
               style={{ "--depth": row.depth } as CSSProperties}

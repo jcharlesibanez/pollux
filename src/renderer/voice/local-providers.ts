@@ -34,19 +34,38 @@ export function createLocalSpeechProvider(
   config: Runtime["config"],
 ): SpeechProvider {
   return {
-    start(onError) {
+    start(onError, recordingControl) {
       const id = crypto.randomUUID();
       const samples = new Float32Array(
         Math.floor((speechSampleRate * config.get("voice.max_recording_ms")) / 1000),
       );
       let sampleCount = 0;
       let stopped = false;
+      const detector = recordingControl
+        ? createUtteranceDetector(readUtteranceOptions(config))
+        : undefined;
+      const controls =
+        recordingControl &&
+        startRecognition(
+          bridge,
+          (text, start) => {
+            const activate = recordingControl(text);
+            if (!activate) return;
+            // The UI instruction ends the capture. Keep the speech that preceded that utterance.
+            sampleCount = start;
+            activate();
+          },
+          onError,
+        );
+      void controls?.ready.catch(onError);
       const microphone = startMicrophone(
         bridge,
         (data) => {
           const next = data.subarray(0, samples.length - sampleCount);
           samples.set(next, sampleCount);
           sampleCount += next.length;
+          const utterance = next.length ? detector?.(next) : undefined;
+          if (utterance) controls?.submit(utterance, sampleCount - utterance.length);
         },
         onError,
       );
@@ -57,12 +76,14 @@ export function createLocalSpeechProvider(
           if (stopped) throw new Error("The microphone is no longer recording.");
           stopped = true;
           microphone.stop();
+          controls?.stop();
           if (sampleCount === 0) throw new Error("No microphone audio was captured.");
           return bridge.transcribe(id, encodeSpeechWav(samples.subarray(0, sampleCount)));
         },
         cancel() {
           stopped = true;
           microphone.stop();
+          controls?.stop();
           void bridge.cancel(id).catch(() => {});
         },
       };
@@ -70,37 +91,17 @@ export function createLocalSpeechProvider(
     listen(onTranscript, onError) {
       const detect = createUtteranceDetector(readUtteranceOptions(config));
       let microphone: ReturnType<typeof startMicrophone> | undefined;
+      const recognition = startRecognition(bridge, onTranscript, onError);
       let stopped = false;
-      let job: string | null = null;
-      let waiting: Float32Array | undefined;
-
-      async function recognize(samples: Float32Array): Promise<void> {
-        const id = crypto.randomUUID();
-        job = id;
-        try {
-          const text = (await bridge.transcribe(id, encodeSpeechWav(samples), true)).trim();
-          if (!stopped && text) onTranscript(text);
-        } catch (error) {
-          if (!stopped) onError(error);
-        } finally {
-          job = null;
-          const next = waiting;
-          waiting = undefined;
-          if (!stopped && next) void recognize(next);
-        }
-      }
 
       const ready = (async () => {
-        await bridge.setCommandListening(true);
+        await recognition.ready;
         if (stopped) return;
         microphone = startMicrophone(
           bridge,
           (data) => {
             const utterance = detect(data);
-            if (!utterance) return;
-            // Keep at most the latest waiting phrase if inference falls behind real time.
-            if (job) waiting = utterance;
-            else void recognize(utterance);
+            if (utterance) recognition.submit(utterance, 0);
           },
           onError,
         );
@@ -112,12 +113,56 @@ export function createLocalSpeechProvider(
         stop() {
           if (stopped) return;
           stopped = true;
-          waiting = undefined;
           microphone?.stop();
-          if (job) void bridge.cancel(job).catch(() => {});
-          void bridge.setCommandListening(false).catch(() => {});
+          recognition.stop();
         },
       };
+    },
+  };
+}
+
+function startRecognition(
+  bridge: PolluxBridge["voice"],
+  onTranscript: (text: string, start: number) => void,
+  onError: (error: unknown) => void,
+) {
+  const ready = bridge.setCommandListening(true);
+  let stopped = false;
+  let busy = false;
+  let job: string | undefined;
+  let waiting: { samples: Float32Array; start: number } | undefined;
+
+  async function recognize(samples: Float32Array, start: number): Promise<void> {
+    busy = true;
+    try {
+      await ready;
+      if (stopped) return;
+      job = crypto.randomUUID();
+      const text = (await bridge.transcribe(job, encodeSpeechWav(samples), true)).trim();
+      if (!stopped && text) onTranscript(text, Math.max(0, start));
+    } catch (error) {
+      if (!stopped) onError(error);
+    } finally {
+      busy = false;
+      job = undefined;
+      const next = waiting;
+      waiting = undefined;
+      if (!stopped && next) void recognize(next.samples, next.start);
+    }
+  }
+
+  return {
+    ready,
+    submit(samples: Float32Array, start: number) {
+      if (stopped) return;
+      if (busy) waiting = { samples, start };
+      else void recognize(samples, start);
+    },
+    stop() {
+      stopped = true;
+      waiting = undefined;
+      if (job) void bridge.cancel(job).catch(() => {});
+      void bridge.setCommandListening(false).catch(() => {});
     },
   };
 }

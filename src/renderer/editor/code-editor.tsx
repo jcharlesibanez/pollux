@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { Runtime } from "../runtime";
+import { rankControls } from "../../input/voice/control-match";
+import { availableVoiceControls } from "../voice/available-controls";
 import { useStore } from "../store";
 import { registerVoiceActions } from "../voice/voice-actions";
 import { VoiceControls } from "../voice/voice-controls";
@@ -50,6 +52,25 @@ export function CodeEditor({ runtime, root, path, text }: CodeEditorProps) {
       ...editorFontOptions(style),
     });
     editorRef.current = editor;
+    const disposeMenu = runtime.actions.register("editor.menu.open", () => {
+      if (!editor.getModel()) return;
+      editor.focus();
+      return editor.getAction("editor.action.showContextMenu")?.run();
+    });
+    const disposeFocusLine = runtime.actions.register("editor.line.focus", ({ args: { line } }) => {
+      const model = editor.getModel();
+      if (
+        !model ||
+        typeof line !== "number" ||
+        !Number.isSafeInteger(line) ||
+        line < 1 ||
+        line > model.getLineCount()
+      ) {
+        throw new Error("That line is outside the open file.");
+      }
+      editor.setPosition({ lineNumber: line, column: 1 });
+      editor.revealLineInCenterIfOutsideViewport(line);
+    });
     const disposeJump = registerLineJump(runtime, editor, workspace, pane, jumpTrigger);
     const disposeScroll = registerEditorScroll(runtime, editor, (x, y) => {
       // A point over the floating controls or another window must leave the scroll zone.
@@ -71,6 +92,14 @@ export function CodeEditor({ runtime, root, path, text }: CodeEditorProps) {
     });
     const disposeVoice = registerVoiceActions(runtime, {
       hasFocus: () => document.hasFocus(),
+      recordingControl(text) {
+        const { controls } = availableVoiceControls(runtime);
+        const finish = controls.find(
+          ({ id }) => typeof id !== "string" && id.hasAttribute("data-voice-finish-recording"),
+        );
+        if (!finish || !rankControls(text, [finish], 1, 0).length) return;
+        return () => void Promise.resolve(finish.run()).catch(runtime.report);
+      },
       lineAt(x, y) {
         if (!container.contains(document.elementFromPoint(x, y))) return null;
         const target = editor.getTargetAtClientPoint(x, y);
@@ -161,6 +190,8 @@ export function CodeEditor({ runtime, root, path, text }: CodeEditorProps) {
       disposeVoice();
       disposeScroll();
       disposeJump();
+      disposeMenu();
+      disposeFocusLine();
       editor.dispose();
       for (const model of retained.values()) model.dispose();
       retained.clear();
@@ -188,7 +219,12 @@ export function CodeEditor({ runtime, root, path, text }: CodeEditorProps) {
         <VoiceControls runtime={runtime} />
         <LineJumpControls runtime={runtime} triggerRef={jumpTriggerRef} />
       </div>
-      <div className="editor-pane" data-gaze-scroll={clutchActive && !lineJump} ref={paneRef}>
+      <div
+        className="editor-pane"
+        data-gaze-scroll={clutchActive && !lineJump}
+        data-voice-scroll="editor"
+        ref={paneRef}
+      >
         <div ref={containerRef} className="code-editor" />
         <span
           aria-hidden="true"

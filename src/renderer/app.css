@@ -94,6 +94,17 @@ code {
   gap: var(--pollux-space-1);
 }
 
+.voice-screen-prompt {
+  position: absolute;
+  inset-inline-start: var(--pollux-space-3);
+  inset-block-end: var(--pollux-space-3);
+  margin: 0;
+  padding: var(--pollux-space-2);
+  color: var(--pollux-fg);
+  background: var(--pollux-bg-raised);
+  pointer-events: none;
+}
+
 .voice-controls__cloud {
   max-inline-size: calc(2 * var(--pollux-target-min-size));
 }

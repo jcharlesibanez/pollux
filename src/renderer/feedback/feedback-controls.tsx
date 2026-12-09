@@ -68,20 +68,36 @@ function FeedbackActions({ runtime, state }: { runtime: Runtime; state: Feedback
             ) : null}
           </div>
           <div className="feedback-controls__actions">
-            <button className="button gaze-button" {...button("worked")}>
+            <button
+              className="button gaze-button"
+              data-voice-aliases="It worked|Mark success"
+              {...button("worked")}
+            >
               Worked
             </button>
-            <button className="button gaze-button" {...button("problem")}>
+            <button
+              className="button gaze-button"
+              data-voice-aliases="Report a problem|Mark a problem"
+              {...button("problem")}
+            >
               Problem
             </button>
-            <button className="button gaze-button" {...button("stop")}>
+            <button
+              className="button gaze-button"
+              data-voice-aliases="Finish feedback recording|Stop recording feedback"
+              {...button("stop")}
+            >
               Stop recording
             </button>
           </div>
         </>
       ) : state.phase === "idle" ? (
         <>
-          <button className="button gaze-button feedback-controls__start" {...button("start")}>
+          <button
+            className="button gaze-button feedback-controls__start"
+            data-voice-aliases="Start feedback recording|Start capturing feedback"
+            {...button("start")}
+          >
             Record feedback
             <small>Pollux window and eye measurements</small>
           </button>
@@ -203,6 +219,7 @@ function ReviewDialog({
       <label className="feedback-review__note">
         Notes for this recording
         <textarea
+          aria-label="Notes for this recording"
           value={review.note}
           disabled={saving}
           maxLength={Math.max(1, noteLimit)}
@@ -220,7 +237,12 @@ function ReviewDialog({
         <button className="button gaze-button" disabled={saving} {...button("close")}>
           Close review
         </button>
-        <button className="button gaze-button" disabled={saving} {...button("discard")}>
+        <button
+          className="button gaze-button"
+          disabled={saving}
+          data-voice-exact=""
+          {...button("discard")}
+        >
           Discard recording
         </button>
         <button

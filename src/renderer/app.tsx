@@ -7,12 +7,15 @@ import { Explorer } from "./ui/explorer";
 import { FolderPicker } from "./ui/folder-picker";
 import { OpenFolderButton } from "./ui/open-folder-button";
 import { StatusBar } from "./ui/status-bar";
+import { createPortal } from "react-dom";
+import { activeDialog } from "./voice/available-controls";
 
 export function App({ runtime }: { runtime: Runtime }) {
   const state = useStore(runtime.state);
   const { workspace, file } = state;
   const folderPicker = useStore(runtime.folderPicker);
   const voice = useStore(runtime.voice.commands);
+  const dialog = voice.error ? activeDialog() : undefined;
 
   return (
     <div className="app" data-has-workspace={workspace !== null}>
@@ -40,6 +43,14 @@ export function App({ runtime }: { runtime: Runtime }) {
       <GazeControls runtime={runtime} />
       {folderPicker ? <FolderPicker runtime={runtime} picker={folderPicker} /> : null}
       <FeedbackReview runtime={runtime} />
+      {dialog && !folderPicker && voice.error
+        ? createPortal(
+            <p className="voice-screen-prompt" role="status">
+              {voice.error}
+            </p>,
+            dialog,
+          )
+        : null}
     </div>
   );
 }

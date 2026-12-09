@@ -78,6 +78,13 @@ export function VoiceControls({ runtime }: { runtime: Runtime }) {
         type="button"
         className="button gaze-button"
         data-voice-target="voice-clutch"
+        data-voice-finish-recording={recording ? "" : undefined}
+        data-voice-label={recording ? "Finish" : undefined}
+        data-voice-aliases={
+          recording
+            ? "Stop recording|Finish instruction|Done recording"
+            : "Start recording an instruction"
+        }
         data-dwelled={highlighted === "voice-clutch"}
         disabled={!canRecord || !clutch}
         onClick={() => runtime.run(clutch)}
@@ -111,6 +118,7 @@ export function VoiceControls({ runtime }: { runtime: Runtime }) {
           className="button gaze-button voice-controls__cloud"
           type="button"
           aria-pressed={cloud.enabled}
+          data-voice-exact=""
           disabled={!toggleCloud || (!cloud.enabled && state.phase !== "idle")}
           data-voice-target="edit-cloud"
           data-dwelled={highlighted === "edit-cloud"}

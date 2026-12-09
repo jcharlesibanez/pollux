@@ -7,10 +7,11 @@ import { createEventBus } from "../../core/event-bus";
 import type { SpeechProvider } from "../../core/voice-provider";
 import { createVoiceRuntime } from "./voice-actions";
 import { registerVoiceCommandActions } from "./voice-command-actions";
+import type { VoiceScreen } from "./available-controls";
 
 let dispose: Dispose | undefined;
 
-function setup(persisted = false) {
+function setup(persisted = false, screen?: () => VoiceScreen) {
   const actions = createActionRegistry();
   const bus = createEventBus({ onError: vi.fn() });
   const config = createConfigStore(defaults, { onError: vi.fn() });
@@ -22,7 +23,7 @@ function setup(persisted = false) {
   }));
   voice.speech.register("speech", { start: vi.fn(), listen });
   const storage = { getItem: () => String(persisted), setItem: vi.fn() };
-  dispose = registerVoiceCommandActions({ actions, bus, config, voice }, storage);
+  dispose = registerVoiceCommandActions({ actions, bus, config, voice }, storage, screen);
   return { actions, bus, voice, listen, stop, storage };
 }
 
@@ -62,6 +63,52 @@ it("dispatches a final spoken chain in order and cancels queued work when paused
   expect(h.voice.commands.get().phase).toBe("off");
   expect(h.storage.setItem).toHaveBeenLastCalledWith("pollux.voice.commands.enabled", "false");
   expect(openFile).toHaveBeenCalledOnce();
+});
+
+it("narrows live controls, waits for a clarification, and reevaluates the screen for chained steps", async () => {
+  const clickUp = vi.fn();
+  const clickDown = vi.fn();
+  const save = vi.fn();
+  let screen: VoiceScreen = {
+    scope: "modal",
+    controls: [
+      { id: "up", label: "Page up", run: clickUp },
+      {
+        id: "down",
+        label: "Page down",
+        run: () => {
+          clickDown();
+          screen = { scope: "modal", controls: [{ id: "save", label: "Save results", run: save }] };
+        },
+      },
+    ],
+  };
+  const h = setup(true, () => screen);
+  h.voice.state.update(() => ({
+    phase: "review",
+    proposal: {
+      id: "proposal",
+      file: "test.ts",
+      language: "typescript",
+      before: "",
+      after: "",
+      startLine: 1,
+      instruction: "Review",
+      route: "local",
+    },
+  }));
+  await vi.waitFor(() => expect(h.voice.commands.get().phase).toBe("listening"), { interval: 1 });
+  const [speak] = h.listen.mock.calls[0]!;
+  h.bus.emit({ type: "voice", final: false, text: "Page down", t: 0 });
+  expect(clickDown).not.toHaveBeenCalled();
+  speak("Page");
+  expect(h.voice.commands.get().error).toContain("Page up · Page down");
+  expect(clickUp).not.toHaveBeenCalled();
+  expect(clickDown).not.toHaveBeenCalled();
+  speak("Down, then keep the results");
+  await vi.waitFor(() => expect(save).toHaveBeenCalledOnce(), { interval: 1 });
+  expect(clickDown).toHaveBeenCalledOnce();
+  expect(clickUp).not.toHaveBeenCalled();
 });
 
 it("restores opt-in and gives edit recordings exclusive use of the microphone", async () => {

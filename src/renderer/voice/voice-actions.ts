@@ -76,10 +76,12 @@ export function registerVoiceActions(
     snapshot,
     hasFocus,
     lineAt,
+    recordingControl,
   }: {
     snapshot: () => VoiceDocument | null;
     hasFocus: () => boolean;
     lineAt: (x: number, y: number) => number | null;
+    recordingControl?: (text: string) => Dispose | undefined;
   },
 ): Dispose {
   const { state, speech, models, cloud } = voice;
@@ -349,7 +351,15 @@ export function registerVoiceActions(
         startupMs,
       );
       try {
-        session.capture = provider.start((error) => fail(session, error));
+        session.capture = provider.start(
+          (error) => fail(session, error),
+          voice.commands.get().phase === "edit" && recordingControl
+            ? (text) =>
+                recordingControl(text)
+                  ? () => bus.emit({ type: "voice", text, final: true, t: performance.now() })
+                  : undefined
+            : undefined,
+        );
         if (active !== session) {
           session.capture.cancel();
           return;
@@ -411,7 +421,11 @@ export function registerVoiceActions(
       if (state.get().phase === "idle") return snapshot()?.undo();
     }),
     bus.on("voice", ({ text, final }) => {
-      if (active && final && state.get().phase === "transcribing") void generate(active, text);
+      if (!active || !final) return;
+      const { phase } = state.get();
+      if (phase === "recording" && voice.commands.get().phase === "edit")
+        recordingControl?.(text)?.();
+      if (phase === "transcribing") void generate(active, text);
     }),
     gaze.state.subscribe(() => {
       if (active && !readyForVoice()) close();

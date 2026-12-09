@@ -39,6 +39,7 @@ export interface Runtime {
   folderPicker: Store<FolderPickerState | null>;
   /** Runs an action and reports failures in the UI instead of throwing. */
   run: (action: string, args?: ActionArgs) => void;
+  activateControl: (activate: () => void) => Promise<void>;
   /** Shows a failure in the status bar (and logs it). */
   report: (error: unknown) => void;
 }
@@ -54,10 +55,24 @@ export function createRuntime(bridge: PolluxBridge): Runtime {
   const actions = createActionRegistry();
   const bus = createEventBus({ onError: report });
   const config = createConfigStore(defaults, { onError: report });
+  let controlActions: Promise<void>[] | undefined;
   const run: Runtime["run"] = (action, args) => {
     feedback.recordAction(action, args);
-    void actions.run(action, args).catch(report);
+    const result = actions.run(action, args);
+    if (controlActions) controlActions.push(result);
+    else void result.catch(report);
   };
+  async function activateControl(activate: () => void): Promise<void> {
+    const started: Promise<void>[] = [];
+    const previous = controlActions;
+    controlActions = started;
+    try {
+      activate();
+    } finally {
+      controlActions = previous;
+    }
+    await Promise.all(started);
+  }
   const voice = createVoiceRuntime();
   const folderPicker = createStore<FolderPickerState | null>(null);
   const gaze = registerGazeActions(
@@ -104,6 +119,7 @@ export function createRuntime(bridge: PolluxBridge): Runtime {
     lineJump: createStore<LineJumpView | null>(null),
     folderPicker,
     run,
+    activateControl,
     report,
   };
 

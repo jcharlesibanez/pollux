@@ -16,7 +16,7 @@ function nameKey(name: string): string {
   return name
     .normalize("NFKC")
     .toLowerCase()
-    .replace(/[\s_.-]+/gu, "");
+    .replace(/[\s_.'’-]+/gu, "");
 }
 
 export function spokenNameRank(query: string, name: string, file = false): number {
@@ -24,9 +24,10 @@ export function spokenNameRank(query: string, name: string, file = false): numbe
   if (name.normalize("NFKC").toLowerCase() === query.normalize("NFKC").toLowerCase()) return 1;
   const spoken = spokenPath(query);
   if (name === spoken) return 2;
-  if (nameKey(name) === nameKey(spoken)) return 3;
+  if (nameKey(name) === nameKey(spoken))
+    return name.startsWith(".") === spoken.startsWith(".") ? 3 : 4;
   const ext = name.lastIndexOf(".");
-  if (file && ext > 0 && nameKey(name.slice(0, ext)) === nameKey(spoken)) return 4;
+  if (file && ext > 0 && nameKey(name.slice(0, ext)) === nameKey(spoken)) return 5;
   return Infinity;
 }
 

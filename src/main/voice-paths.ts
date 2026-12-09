@@ -64,6 +64,34 @@ async function matchingRelativePath(
   return destination;
 }
 
+async function listedFolders(base: string): Promise<string[]> {
+  const entries = await readdir(base, { withFileTypes: true }).catch(() => []);
+  return entries
+    .filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
+    .map((entry) => path.join(base, entry.name));
+}
+
+async function matchFolderName(name: string, candidates: Iterable<string>): Promise<string | null> {
+  const possible = [...new Set(candidates)].filter((candidate) =>
+    Number.isFinite(spokenNameRank(name, path.basename(candidate))),
+  );
+  const folders = await Promise.all(
+    possible.map(async (candidate) => ({
+      candidate,
+      resolved: await existingPath(candidate, "directory"),
+    })),
+  );
+  const matches = bestSpokenNames(
+    name,
+    folders.filter(({ resolved }) => resolved !== null),
+    ({ candidate }) => path.basename(candidate),
+  );
+  const destinations = new Set(matches.flatMap(({ resolved }) => (resolved ? [resolved] : [])));
+  if (destinations.size > 1)
+    throw new Error("More than one folder matches. Say its path or open the folder picker.");
+  return destinations.values().next().value ?? null;
+}
+
 export async function findNamedFolder(
   name: string,
   nearby: readonly string[],
@@ -92,35 +120,16 @@ export async function findNamedFolder(
       if (folder) return folder;
     }
   } else {
+    // Resolve short names in the picker or workspace before searching unrelated locations.
+    for (const base of new Set(nearby)) {
+      const folder = await matchFolderName(name, [base, ...(await listedFolders(base))]);
+      if (folder) return folder;
+    }
     const common = defaults["voice.commands.folder_locations"].map((name) => path.join(home, name));
-    const locations = [...new Set([...bases, ...common])];
-    const listings = await Promise.all(
-      locations.map(async (base) => {
-        const entries = await readdir(base, { withFileTypes: true }).catch(() => []);
-        return entries
-          .filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
-          .map((entry) => path.join(base, entry.name));
-      }),
-    );
-    const candidates = [...new Set([...bases, ...listings.flat()])];
-    const possible = candidates.filter((candidate) =>
-      Number.isFinite(spokenNameRank(name, path.basename(candidate))),
-    );
-    const folders = await Promise.all(
-      possible.map(async (candidate) => ({
-        candidate,
-        resolved: await existingPath(candidate, "directory"),
-      })),
-    );
-    const matches = bestSpokenNames(
-      name,
-      folders.filter(({ resolved }) => resolved !== null),
-      ({ candidate }) => path.basename(candidate),
-    );
-    const destinations = new Set(matches.flatMap(({ resolved }) => (resolved ? [resolved] : [])));
-    if (destinations.size > 1)
-      throw new Error("More than one folder matches. Say its path or open the folder picker.");
-    for (const destination of destinations) return destination;
+    const locations = [...new Set([home, ...common])].filter((base) => !nearby.includes(base));
+    const listings = await Promise.all(locations.map(listedFolders));
+    const folder = await matchFolderName(name, [home, ...listings.flat()]);
+    if (folder) return folder;
   }
   throw new Error("Folder not found. Say its path or say “open folder” to browse.");
 }

@@ -225,12 +225,14 @@ line the user saw.
 
 Voice commands use a persistent microphone opt-in, short utterances detected from the audio
 stream, and a warm local Whisper server. The `speech` provider emits final `voice` events through
-the renderer's command listener. A command sequence is parsed before the dispatcher runs its
-configured actions in order. `folder.open` accepts a named directory. `file.open` resolves a
-spoken name inside the current workspace. Ambiguous names require a more specific path. Command
-audio stays in memory and goes only to loopback. **Pause listening** ends capture and stops the
-warm process. The listener releases the microphone during an explicit voice edit and resumes
-afterward.
+the renderer's command listener. The interpreter ranks the enabled controls on the current
+screen or top dialog using their labels and aliases. A close match prompts for more detail.
+After each step, a spoken sequence resolves against the new screen. Controls use their existing
+action handlers, and path requests use `folder.open` and `file.open` with the same spoken name
+resolution as the picker. Command audio stays in memory and goes only to loopback.
+**Pause listening** ends capture and stops the warm process. During an explicit voice edit the
+recording owns the microphone and can recognize a separate **Finish instruction** phrase. The
+command listener resumes at the diff review. Approval still requires a confirm gesture.
 
 **Edit pipeline:** voice clutch → local transcript → context → model → structured edit → validation → diff review → approve or reject.
 

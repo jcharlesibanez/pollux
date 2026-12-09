@@ -30,6 +30,8 @@ export function OpenFolderButton({
         ref={ref}
         className={welcome ? "button button--large" : ready ? "button gaze-button" : "button"}
         type="button"
+        data-voice-label="Open folder"
+        data-voice-folder-picker=""
         data-folder-target={ready ? "folder:start" : undefined}
         data-gaze-assist=""
         data-dwelled={highlighted === "folder:start"}

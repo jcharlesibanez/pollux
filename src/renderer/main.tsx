@@ -13,6 +13,7 @@ import {
   createLocalSpeechProvider,
 } from "./voice/local-providers";
 import { registerVoiceCommandActions } from "./voice/voice-command-actions";
+import { availableVoiceControls } from "./voice/available-controls";
 
 const container = document.getElementById("root");
 if (!container) throw new Error("index.html is missing the #root element.");
@@ -29,10 +30,14 @@ runtime.voice.speech.register(
 runtime.voice.models.register("model", createLocalModelRouter(runtime.bridge.voice));
 runtime.voice.models.register("model.cloud", createCloudModelProvider(runtime.bridge.voice));
 const unloadUserSettings = loadUserSettings(runtime);
-const stopVoiceCommands = registerVoiceCommandActions(runtime, {
-  getItem: (key) => window.localStorage.getItem(key),
-  setItem: (key, value) => window.localStorage.setItem(key, value),
-});
+const stopVoiceCommands = registerVoiceCommandActions(
+  runtime,
+  {
+    getItem: (key) => window.localStorage.getItem(key),
+    setItem: (key, value) => window.localStorage.setItem(key, value),
+  },
+  (phrase) => availableVoiceControls(runtime, phrase),
+);
 window.addEventListener("pagehide", () => {
   stopVoiceCommands();
   runtime.feedback.dispose();

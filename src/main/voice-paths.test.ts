@@ -45,3 +45,17 @@ it("keeps named file search inside the open workspace", async () => {
     "outside the workspace",
   );
 });
+
+it("resolves spoken and omitted dots against the current folder before unrelated locations", async () => {
+  const hidden = path.join(workspace, ".agents");
+  await mkdir(hidden);
+  await mkdir(path.join(home, ".agents"));
+  for (const name of ["agents", "dot agents", ".agents", "dot agent’s"]) {
+    await expect(findNamedFolder(name, [workspace], home)).resolves.toBe(hidden);
+  }
+  const visible = path.join(workspace, "agents");
+  await mkdir(visible);
+  await expect(findNamedFolder("agents", [workspace], home)).resolves.toBe(visible);
+  await expect(findNamedFolder("dot agents", [workspace], home)).resolves.toBe(hidden);
+  await expect(findNamedFolder("dot agent’s", [workspace], home)).resolves.toBe(hidden);
+});

@@ -1,0 +1,169 @@
+import type { ActionArgs } from "../../core/actions";
+import type { Dispose } from "../../core/dispose";
+import { parseVoiceCommands, type VoiceCommand } from "../../input/voice/commands";
+import { describeError } from "../errors";
+import type { Runtime } from "../runtime";
+
+export interface VoiceCommandState {
+  phase: "off" | "starting" | "listening" | "edit";
+  error: string | null;
+}
+
+const preferenceKey = "pollux.voice.commands.enabled";
+
+export function registerVoiceCommandActions(
+  { actions, bus, config, voice }: Pick<Runtime, "actions" | "bus" | "config" | "voice">,
+  storage: Pick<Storage, "getItem" | "setItem">,
+): Dispose {
+  const { commands, speech, state } = voice;
+  let enabled = false;
+  try {
+    enabled = storage.getItem(preferenceKey) === "true";
+  } catch {
+    // Storage can be unavailable. The switch still works for the running window.
+  }
+
+  interface Listener {
+    stop?: Dispose;
+    timer?: ReturnType<typeof setTimeout>;
+    dispatching: boolean;
+    waiting?: VoiceCommand[];
+  }
+
+  let current: Listener | undefined;
+
+  function stopCapture(): void {
+    const listener = current;
+    current = undefined;
+    clearTimeout(listener?.timer);
+    listener?.stop?.();
+  }
+
+  function publish(phase: VoiceCommandState["phase"], error: string | null = null): void {
+    commands.update(() => ({ phase, error }));
+  }
+
+  function setPreference(next: boolean): void {
+    enabled = next;
+    try {
+      storage.setItem(preferenceKey, String(next));
+    } catch {
+      // The microphone lifecycle never depends on saving the preference.
+    }
+  }
+
+  function pause(error: string | null = null): void {
+    setPreference(false);
+    stopCapture();
+    publish("off", error);
+  }
+
+  async function sync(): Promise<void> {
+    if (!enabled) return;
+    if (state.get().phase !== "idle") {
+      stopCapture();
+      publish("edit");
+      return;
+    }
+    if (current) return;
+    const provider = speech.current("speech");
+    if (!provider?.listen) {
+      pause("The current speech provider doesn’t support continuous voice commands.");
+      return;
+    }
+
+    const listener: Listener = { dispatching: false };
+    current = listener;
+    publish("starting");
+    const fail = (error: unknown) => {
+      if (current === listener) pause(describeError(error));
+    };
+    listener.timer = setTimeout(
+      () => fail(new Error("Voice commands couldn’t start.")),
+      config.get("voice.whisper.startup_ms") + config.get("voice.microphone.startup_ms"),
+    );
+    try {
+      const session = provider.listen((text) => {
+        if (current !== listener || commands.get().phase !== "listening") return;
+        bus.emit({ type: "voice", text, final: true, t: performance.now() });
+      }, fail);
+      listener.stop = session.stop;
+      if (current !== listener) listener.stop();
+      await session.ready;
+      if (current === listener) publish("listening");
+    } catch (error) {
+      fail(error);
+    } finally {
+      clearTimeout(listener.timer);
+    }
+  }
+
+  async function dispatch(listener: Listener, plan: VoiceCommand[]): Promise<void> {
+    listener.dispatching = true;
+    try {
+      for (const command of plan) {
+        if (current !== listener) return;
+        let action: string;
+        let args: ActionArgs;
+        switch (command.kind) {
+          case "folder":
+            action = config.get("voice.commands.folder_action");
+            args = command.name ? { source: "voice", name: command.name } : { source: "voice" };
+            break;
+          case "file":
+            action = config.get("voice.commands.file_action");
+            args = { source: "voice", name: command.name };
+            break;
+          case "enter":
+          case "picker":
+            action = config.get("voice.commands.picker_action");
+            args =
+              command.kind === "enter"
+                ? { source: "voice", name: command.name }
+                : { source: "voice", targetId: command.targetId };
+            break;
+          case "pause":
+            return pause();
+        }
+        if (!action) throw new Error("This voice command is disabled in settings.");
+        await actions.run(action, args);
+      }
+      if (current === listener) publish("listening");
+    } catch (error) {
+      if (current === listener) publish("listening", describeError(error));
+    } finally {
+      listener.dispatching = false;
+      const next = listener.waiting;
+      delete listener.waiting;
+      if (current === listener && next) void dispatch(listener, next);
+    }
+  }
+
+  const disposals = [
+    actions.register("voice.commands.toggle", () => {
+      if (enabled) return pause();
+      setPreference(true);
+      return sync();
+    }),
+    bus.on("voice", ({ text, final }) => {
+      const listener = current;
+      if (!final || !listener || commands.get().phase !== "listening") return;
+      const plan = parseVoiceCommands(text);
+      if (!plan.length) return;
+      if (plan[0]?.kind === "pause") return pause();
+      if (listener.dispatching) listener.waiting = plan;
+      else void dispatch(listener, plan);
+    }),
+    state.subscribe(() => void sync()),
+    speech.onChange(() => {
+      stopCapture();
+      void sync();
+    }),
+  ];
+  void sync();
+
+  return () => {
+    stopCapture();
+    for (const dispose of disposals) dispose();
+  };
+}

@@ -1,12 +1,18 @@
 import { CodeEditor } from "./editor/code-editor";
+import { FeedbackReview } from "./feedback/feedback-controls";
+import { GazeControls } from "./gaze/gaze-controls";
 import type { Runtime } from "./runtime";
 import { useStore } from "./store";
 import { Explorer } from "./ui/explorer";
+import { FolderPicker } from "./ui/folder-picker";
+import { OpenFolderButton } from "./ui/open-folder-button";
 import { StatusBar } from "./ui/status-bar";
 
 export function App({ runtime }: { runtime: Runtime }) {
   const state = useStore(runtime.state);
   const { workspace, file } = state;
+  const folderPicker = useStore(runtime.folderPicker);
+  const voice = useStore(runtime.voice.commands);
 
   return (
     <div className="app" data-has-workspace={workspace !== null}>
@@ -20,26 +26,20 @@ export function App({ runtime }: { runtime: Runtime }) {
       ) : null}
       <main className="app__main">
         {workspace && file ? (
-          <CodeEditor root={workspace.root} path={file.path} text={file.text} />
+          <CodeEditor runtime={runtime} root={workspace.root} path={file.path} text={file.text} />
         ) : workspace ? (
           <p className="empty-state__hint">Choose a file in the explorer.</p>
         ) : (
           <div className="empty-state">
             <h1 className="empty-state__title">Pollux</h1>
-            <button
-              className="button button--large"
-              type="button"
-              onClick={() => runtime.run("folder.open")}
-            >
-              Open folder
-            </button>
-            <p className="empty-state__hint">
-              Or start Pollux with a folder: <code>pnpm dev -- ~/code/project</code>
-            </p>
+            <OpenFolderButton runtime={runtime} welcome />
           </div>
         )}
       </main>
-      <StatusBar {...state} />
+      <StatusBar {...state} voice={voice} />
+      <GazeControls runtime={runtime} />
+      {folderPicker ? <FolderPicker runtime={runtime} picker={folderPicker} /> : null}
+      <FeedbackReview runtime={runtime} />
     </div>
   );
 }

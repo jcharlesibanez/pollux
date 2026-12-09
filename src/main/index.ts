@@ -1,20 +1,38 @@
-import { BrowserWindow, app, session, type IpcMainInvokeEvent } from "electron";
+import { BrowserWindow, app, protocol, session, type IpcMainInvokeEvent } from "electron";
 import path from "node:path";
+import { RendererHost, RendererScheme, RendererUrl, rendererCsp } from "../shared/renderer-policy";
+import { registerFeedbackIpc } from "./feedback";
+import { registerMediaPermissions } from "./media-permissions";
+import { registerUserSettingsIpc } from "./user-settings";
+import { registerVoiceIpc } from "./voice";
 import { registerWorkspaceIpc } from "./workspace";
 import { folderFromArgs } from "./workspace-paths";
 
 // Set by electron-vite while `pnpm dev` runs; production loads the built files from disk.
 const devServerUrl = app.isPackaged ? undefined : process.env["ELECTRON_RENDERER_URL"];
-const rendererIndex = path.join(__dirname, "../renderer/index.html");
+const rendererRoot = path.join(__dirname, "../renderer");
+const appUrl = new URL(devServerUrl ?? RendererUrl);
+const appPaths = new Set([appUrl.pathname, new URL("index.html", appUrl).pathname]);
 
-// Camera and microphone will be allowed only while gaze or voice is switched on. Until those
-// features exist, the only permission the app needs is writing to the clipboard (copy).
-const allowedPermissions = new Set(["clipboard-sanitized-write"]);
+// A secure local origin gives the module worker and its WASM assets the same origin.
+protocol.registerSchemesAsPrivileged([
+  { scheme: RendererScheme, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+]);
+
+function isRendererUrl(value: string | undefined): boolean {
+  if (!value) return false;
+  const url = URL.parse(value);
+  return (
+    url !== null &&
+    url.protocol === appUrl.protocol &&
+    url.host === appUrl.host &&
+    appPaths.has(url.pathname)
+  );
+}
 
 function isTrustedSender(event: IpcMainInvokeEvent): boolean {
-  const url = event.senderFrame?.url;
-  if (!url) return false;
-  return devServerUrl ? url.startsWith(devServerUrl) : url.startsWith("file://");
+  const { sender, senderFrame } = event;
+  return senderFrame !== null && senderFrame === sender.mainFrame && isRendererUrl(senderFrame.url);
 }
 
 function createWindow(): void {
@@ -28,6 +46,8 @@ function createWindow(): void {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // A confirmed face gesture can start microphone capture without a DOM click.
+      autoplayPolicy: "no-user-gesture-required",
     },
   });
 
@@ -38,18 +58,28 @@ function createWindow(): void {
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event) => event.preventDefault());
 
-  void (devServerUrl ? window.loadURL(devServerUrl) : window.loadFile(rendererIndex));
+  void window.loadURL(appUrl.href);
 }
 
 async function start(): Promise<void> {
   await app.whenReady();
 
-  session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) => {
-    callback(allowedPermissions.has(permission));
+  protocol.registerSource(RendererScheme, {
+    routes: [
+      {
+        match: { host: RendererHost },
+        source: {
+          type: "directory",
+          root: rendererRoot,
+          headers: { "Content-Security-Policy": rendererCsp() },
+        },
+      },
+    ],
   });
-  session.defaultSession.setPermissionCheckHandler((_contents, permission) =>
-    allowedPermissions.has(permission),
-  );
+  registerMediaPermissions(session.defaultSession, isTrustedSender, isRendererUrl);
+  registerFeedbackIpc(isTrustedSender);
+  registerVoiceIpc(isTrustedSender);
+  registerUserSettingsIpc(isTrustedSender, isRendererUrl);
 
   // Packaged: argv is [executable, ...args]. Dev: [electron, appPath, ...args].
   const args = process.argv.slice(app.isPackaged ? 1 : 2);

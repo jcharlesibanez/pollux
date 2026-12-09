@@ -49,10 +49,35 @@
 
   /* Gaze targets: about 3 cm on screen (~110 px at 96 DPI), the smallest thing gaze can hit. */
   --pollux-target-min-size: 110px;
+  --pollux-gaze-dot-size: 42px;
+  --pollux-gaze-dot-core-size: 10px;
+  --pollux-gaze-dot-contrast: var(--pollux-bg);
+  --pollux-calibration-dot-size: 42px;
+  --pollux-calibration-dot-track: color-mix(in srgb, var(--pollux-accent) 16%, var(--pollux-bg));
+  --pollux-calibration-dot-center: 30%;
+  --pollux-calibration-dot-track-inner: 77%;
+  --pollux-gaze-dot-color: var(--pollux-accent);
+  --pollux-calibration-dot-color: var(--pollux-accent);
+  --pollux-layer-gaze-controls: 1;
+  --pollux-layer-gaze-dot: 2;
+  --pollux-scroll-zone-size: var(--pollux-target-min-size);
+  --pollux-scroll-zone-fill: color-mix(in srgb, var(--pollux-accent) 10%, transparent);
+  --pollux-scroll-zone-border: color-mix(in srgb, var(--pollux-accent) 45%, transparent);
 
   /* Layout */
   --pollux-explorer-width: 280px;
+  --pollux-open-folder-width: calc(3 * var(--pollux-target-min-size));
+  --pollux-open-folder-height: calc(1.2 * var(--pollux-target-min-size));
+  --pollux-practice-width: calc(3 * var(--pollux-explorer-width));
+  --pollux-feedback-review-width: calc(3 * var(--pollux-explorer-width));
+  --pollux-feedback-preview-height: 42vh;
+  --pollux-feedback-caption-height: 48px;
+  --pollux-feedback-note-height: calc(2 * var(--pollux-space-8));
+  --pollux-folder-picker-width: calc(3 * var(--pollux-explorer-width));
   --pollux-explorer-row-height: 28px;
+  --pollux-explorer-gaze-row-height: var(--pollux-target-min-size);
+  --pollux-explorer-dwell-bg: var(--pollux-bg-selected);
+  --pollux-explorer-dwell-border: var(--pollux-accent);
   --pollux-explorer-indent: 14px;
   --pollux-status-bar-height: 28px;
 
@@ -70,6 +95,13 @@
   --pollux-editor-cursor: var(--pollux-accent);
   --pollux-editor-indent-guide: #232733;
   --pollux-editor-widget-background: var(--pollux-bg-raised);
+  --pollux-editor-gaze-context: color-mix(in srgb, var(--pollux-accent) 18%, transparent);
+  --pollux-jump-region-bg: color-mix(in srgb, var(--pollux-bg) 18%, transparent);
+  --pollux-jump-region-highlight: var(--pollux-editor-gaze-context);
+  --pollux-diff-inserted-line: #6ebc7424;
+  --pollux-diff-inserted-text: #6ebc7452;
+  --pollux-diff-removed-line: #ef6b7324;
+  --pollux-diff-removed-text: #ef6b7352;
   --pollux-editor-bracket-1: #e6c27a;
   --pollux-editor-bracket-2: #d6a8f0;
   --pollux-editor-bracket-3: #7ccbd8;

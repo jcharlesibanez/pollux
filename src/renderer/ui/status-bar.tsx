@@ -1,6 +1,12 @@
 import type { AppState } from "../runtime";
+import type { VoiceCommandState } from "../voice/voice-command-actions";
 
-export function StatusBar({ workspace, file, error }: AppState) {
+export function StatusBar({
+  workspace,
+  file,
+  error,
+  voice,
+}: AppState & { voice: VoiceCommandState }) {
   return (
     <footer className="status-bar">
       <span className="status-bar__location">
@@ -10,9 +16,12 @@ export function StatusBar({ workspace, file, error }: AppState) {
             : workspace.name
           : "No folder open"}
       </span>
-      {error ? (
+      {voice.phase === "listening" ? (
+        <span role="status">Microphone on · Listening locally</span>
+      ) : null}
+      {voice.error || error ? (
         <span className="status-bar__error" role="alert">
-          {error}
+          {voice.error || error}
         </span>
       ) : null}
     </footer>

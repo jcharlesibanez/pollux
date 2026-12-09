@@ -3,9 +3,13 @@ import { createActionRegistry, type ActionArgs, type ActionRegistry } from "../c
 import { createConfigStore, type ConfigStore } from "../core/config";
 import { createEventBus, type EventBus } from "../core/event-bus";
 import type { PolluxBridge, WorkspaceInfo } from "../shared/ipc";
+import type { LineJumpView } from "./editor/line-jump";
 import { describeError } from "./errors";
+import { registerFeedbackActions, type FeedbackRuntime } from "./feedback/feedback-actions";
+import { registerGazeActions, type GazeRuntime } from "./gaze/gaze-actions";
 import { createStore, type Store } from "./store";
-import { registerWorkspaceActions } from "./workspace-actions";
+import { createVoiceRuntime, type VoiceRuntime } from "./voice/voice-actions";
+import { registerWorkspaceActions, type FolderPickerState } from "./workspace-actions";
 
 export type PolluxConfig = typeof defaults;
 
@@ -28,6 +32,11 @@ export interface Runtime {
   config: ConfigStore<PolluxConfig>;
   state: Store<AppState>;
   bridge: PolluxBridge;
+  gaze: GazeRuntime;
+  feedback: FeedbackRuntime;
+  voice: VoiceRuntime;
+  lineJump: Store<LineJumpView | null>;
+  folderPicker: Store<FolderPickerState | null>;
   /** Runs an action and reports failures in the UI instead of throwing. */
   run: (action: string, args?: ActionArgs) => void;
   /** Shows a failure in the status bar (and logs it). */
@@ -43,18 +52,82 @@ export function createRuntime(bridge: PolluxBridge): Runtime {
   };
 
   const actions = createActionRegistry();
-  const runtime: Runtime = {
-    bus: createEventBus({ onError: report }),
+  const bus = createEventBus({ onError: report });
+  const config = createConfigStore(defaults, { onError: report });
+  const run: Runtime["run"] = (action, args) => {
+    feedback.recordAction(action, args);
+    void actions.run(action, args).catch(report);
+  };
+  const voice = createVoiceRuntime();
+  const folderPicker = createStore<FolderPickerState | null>(null);
+  const gaze = registerGazeActions(
+    {
+      actions,
+      bus,
+      clearError: () =>
+        state.update((current) => (current.error === null ? current : { ...current, error: null })),
+      config,
+      report,
+      run,
+    },
+    {
+      gestureAction(name, action) {
+        const { phase } = voice.state.get();
+        if (phase === "idle") return action;
+        if (name === "long_blink") {
+          return phase === "review"
+            ? config.get("edit.review.long_blink.action")
+            : config.get("voice.cancel.action");
+        }
+        return name === "wink_right" ? "" : action;
+      },
+    },
+  );
+  const feedback = registerFeedbackActions({
     actions,
-    config: createConfigStore(defaults, { onError: report }),
+    bridge,
+    bus,
+    config,
+    gaze,
+    state,
+    folderPicker,
+  });
+  const runtime: Runtime = {
+    bus,
+    actions,
+    config,
     state,
     bridge,
-    run: (action, args) => void actions.run(action, args).catch(report),
+    gaze,
+    feedback,
+    voice,
+    lineJump: createStore<LineJumpView | null>(null),
+    folderPicker,
+    run,
     report,
   };
 
   // Built-ins go through the same registry user code will use, so any of them can be replaced.
   registerWorkspaceActions(runtime);
+
+  let changingCloud = false;
+  actions.register("edit.cloud.toggle", async () => {
+    if (changingCloud) return;
+    const enable = !voice.cloud.get().enabled;
+    if (enable && (voice.state.get().phase !== "idle" || !voice.cloud.get().configured)) return;
+    changingCloud = true;
+    if (!enable) voice.cloud.update((current) => ({ ...current, enabled: false }));
+    try {
+      const status = await bridge.voice.setCloudEditsEnabled(enable);
+      voice.cloud.update(() => status);
+    } finally {
+      changingCloud = false;
+    }
+  });
+  bridge.voice
+    .cloudEditStatus()
+    .then((status) => voice.cloud.update(() => status))
+    .catch(report);
 
   bridge.workspace
     .current()

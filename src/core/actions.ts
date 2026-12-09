@@ -11,10 +11,10 @@ export type ActionHandler = (context: ActionContext) => void | Promise<void>;
 
 export interface ActionRegistry {
   /**
-   * Registers a named action. The most recent registration of a name wins, so user code can
-   * replace any built-in; disposing a registration brings back the one it replaced.
+   * Registers a named action. The most recent registration at the highest priority wins.
+   * Disposing a registration brings back the one it replaced.
    */
-  register(name: string, handler: ActionHandler): Dispose;
+  register(name: string, handler: ActionHandler, priority?: number): Dispose;
   has(name: string): boolean;
   names(): string[];
   /** Rejects with `UnknownActionError` when nothing is registered under `name`. */
@@ -31,6 +31,7 @@ export class UnknownActionError extends Error {
 
 interface Registration {
   handler: ActionHandler;
+  priority: number;
 }
 
 export function createActionRegistry(): ActionRegistry {
@@ -38,11 +39,12 @@ export function createActionRegistry(): ActionRegistry {
   const stacks = new Map<string, Registration[]>();
 
   return {
-    register(name, handler) {
+    register(name, handler, priority = 0) {
       if (name.trim() === "") throw new TypeError("Action names must not be empty.");
-      const registration: Registration = { handler };
+      const registration: Registration = { handler, priority };
       const stack = stacks.get(name) ?? [];
-      stack.push(registration);
+      const previous = stack.findLastIndex((entry) => entry.priority <= priority);
+      stack.splice(previous + 1, 0, registration);
       stacks.set(name, stack);
       return () => {
         const index = stack.indexOf(registration);
